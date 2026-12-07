@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     stale_after_seconds: int = 300
     max_deviation_pct: float = 5.0
     min_exchanges: int = 1
+    # Stored average price is rounded half-to-even to this many decimal places.
+    price_decimal_places: int = Field(default=12, ge=0, le=18)
     coin_list_cache_seconds: int = 600
     exchange_list_cache_seconds: int = 3600
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -63,7 +64,9 @@ class CoinGeckoClient:
             else:
                 if resp.status_code == 200:
                     try:
-                        return resp.json()
+                        # Parse JSON numbers straight into Decimal so prices
+                        # never pass through binary floating point.
+                        return resp.json(parse_float=Decimal)
                     except ValueError as exc:
                         raise CoinGeckoError(f"{path}: invalid JSON") from exc
                 if resp.status_code not in RETRYABLE_STATUS:

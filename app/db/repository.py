@@ -4,14 +4,18 @@ Collections
 -----------
 prices         time-series collection (timeField=ts, metaField=pair)
                {ts, pair, price, sources: [{exchange, price, traded_at}]}
+               prices are Decimal128
 pipeline_runs  one small document per pipeline run, expired by a TTL index
 """
 
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
+from bson.codec_options import TypeCodec, TypeRegistry
+from bson.decimal128 import Decimal128
 from pymongo import ASCENDING, DESCENDING, AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -22,6 +26,20 @@ PRICES = "prices"
 RUNS = "pipeline_runs"
 
 
+class DecimalCodec(TypeCodec):
+    """Store Python Decimal as BSON Decimal128 (exact base-10, 34 digits) and
+    read it back as Decimal, so prices never become binary floats."""
+
+    python_type = Decimal
+    bson_type = Decimal128
+
+    def transform_python(self, value: Decimal) -> Decimal128:
+        return Decimal128(value)
+
+    def transform_bson(self, value: Decimal128) -> Decimal:
+        return value.to_decimal()
+
+
 class Repository:
     def __init__(self, settings: Settings):
         self._settings = settings
@@ -29,6 +47,7 @@ class Repository:
             settings.mongo_uri,
             serverSelectionTimeoutMS=settings.mongo_timeout_ms,
             tz_aware=True,
+            type_registry=TypeRegistry([DecimalCodec()]),
         )
         self.db: AsyncDatabase = self.client[settings.mongo_db]
 

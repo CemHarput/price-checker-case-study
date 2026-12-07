@@ -1,17 +1,18 @@
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel
 
 
 class SourceOut(BaseModel):
     exchange: str
-    price: float
+    price: Decimal
     traded_at: datetime
 
 
 class PriceOut(BaseModel):
     pair: str
-    price: float
+    price: Decimal
     timestamp: datetime
     age_seconds: float
     is_stale: bool
@@ -38,7 +39,7 @@ class RunOut(BaseModel):
     trigger: str
     status: str
     stored: int
-    prices: dict[str, float | None]
+    prices: dict[str, Decimal | None]
     issues: list[str]
 
 

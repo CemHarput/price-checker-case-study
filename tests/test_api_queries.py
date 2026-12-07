@@ -1,6 +1,7 @@
 """E2E: query endpoints against a real MongoDB, data produced by a real pipeline run."""
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -51,7 +52,9 @@ async def test_latest_single_pair_average_and_sources(client):
     assert r.status_code == 200
     body = r.json()
     # fake prices: gdax +0.0%, okex +0.1%, kraken +0.2% -> mean +0.1%
-    assert body["price"] == pytest.approx(50050.0)
+    # prices are exact decimals, serialised as strings
+    assert isinstance(body["price"], str)
+    assert Decimal(body["price"]) == Decimal("50050")
     assert [s["exchange"] for s in body["sources"]] == ["gdax", "okex", "kraken"]
     assert {"exchange", "price", "traded_at"} <= body["sources"][0].keys()
 

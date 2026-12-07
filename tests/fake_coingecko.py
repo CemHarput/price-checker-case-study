@@ -49,7 +49,7 @@ class FakeCoinGecko:
         # exchange -> list of tickers; by default every exchange quotes every
         # coin at base price + a small exchange-specific offset.
         self.tickers: dict[str, list[dict[str, Any]]] = {
-            ex: [ticker(cid, ex, BASE_PRICES[cid] * (1 + i / 1000)) for cid in BASE_PRICES]
+            ex: [ticker(cid, ex, round(BASE_PRICES[cid] * (1 + i / 1000), 8)) for cid in BASE_PRICES]
             for i, ex in enumerate(self.exchanges)
         }
         # path -> list of (status, headers) responses to return before the real one

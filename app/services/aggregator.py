@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from statistics import mean, median
 from typing import Any
 
@@ -14,7 +15,7 @@ from typing import Any
 @dataclass
 class Source:
     exchange: str
-    price: float
+    price: Decimal
     traded_at: datetime
 
 
@@ -22,7 +23,7 @@ class Source:
 class CoinResult:
     coin_id: str
     pair: str
-    price: float | None
+    price: Decimal | None
     sources: list[Source] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)
 
@@ -34,6 +35,8 @@ class Rules:
     stale_after_seconds: int
     max_deviation_pct: float
     min_exchanges: int
+    # Averages are rounded (banker's rounding) to this many decimal places.
+    price_decimal_places: int = 12
 
 
 def parse_ts(value: Any) -> datetime | None:
@@ -46,10 +49,25 @@ def parse_ts(value: Any) -> datetime | None:
     return dt if dt.tzinfo else None
 
 
+def to_decimal(value: Any) -> Decimal | None:
+    """Exact Decimal for a JSON number, or None if it isn't a finite number.
+
+    The CoinGecko client already parses floats as Decimal; ints and floats are
+    converted through str() so no binary rounding error sneaks in.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return None
+    try:
+        d = value if isinstance(value, Decimal) else Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return d if d.is_finite() else None
+
+
 def reject_reason(ticker: dict[str, Any], now: datetime, rules: Rules) -> str | None:
     """Why a (relevant) ticker can't be used, or None if it is fine."""
-    last = ticker.get("last")
-    if not isinstance(last, (int, float)) or isinstance(last, bool) or last <= 0:
+    last = to_decimal(ticker.get("last"))
+    if last is None or last <= 0:
         return "invalid price"
     if ticker.get("is_anomaly"):
         return "flagged anomaly"
@@ -73,7 +91,7 @@ def pick_ticker(
     exchanges use their own symbols (Kraken lists bitcoin as XBT).
     """
     reasons: list[str] = []
-    best: tuple[float, Source] | None = None
+    best: tuple[Decimal, Source] | None = None
     for t in tickers:
         if t.get("coin_id") != coin_id or str(t.get("target", "")).upper() != rules.quote_symbol:
             continue
@@ -81,10 +99,10 @@ def pick_ticker(
         if reason:
             reasons.append(reason)
             continue
-        volume = (t.get("converted_volume") or {}).get("usd") or 0
+        volume = to_decimal((t.get("converted_volume") or {}).get("usd")) or Decimal(0)
         src = Source(
             exchange=t["market"]["identifier"],
-            price=float(t["last"]),
+            price=to_decimal(t["last"]),  # type: ignore[arg-type]
             traded_at=parse_ts(t["last_traded_at"]),  # type: ignore[arg-type]
         )
         if best is None or volume > best[0]:
@@ -126,7 +144,7 @@ def aggregate_coin(
         kept = []
         for s in result.sources:
             dev = abs(s.price - mid) / mid * 100
-            if dev > rules.max_deviation_pct:
+            if dev > Decimal(str(rules.max_deviation_pct)):
                 result.issues.append(f"{s.exchange}: outlier dropped ({dev:.1f}% from median)")
             else:
                 kept.append(s)
@@ -138,5 +156,6 @@ def aggregate_coin(
         )
         return result
 
-    result.price = mean(s.price for s in result.sources)
+    avg = mean(s.price for s in result.sources)
+    result.price = avg.quantize(Decimal(1).scaleb(-rules.price_decimal_places), ROUND_HALF_EVEN)
     return result

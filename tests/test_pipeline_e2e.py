@@ -91,7 +91,7 @@ async def test_bad_tickers_are_skipped(client, fake_cg):
 
     body = (await client.post("/pipeline/run")).json()
     btc = await latest(client, "BTC-USDT")
-    assert btc["price"] == 50010
+    assert btc["price"] == "50010.000000000000"
     assert [s["exchange"] for s in btc["sources"]] == ["gate"]
     issues = " | ".join(body["issues"])
     for reason in ["flagged stale", "flagged anomaly", "stale (", "invalid price"]:
@@ -196,3 +196,28 @@ async def test_scheduler_runs_pipeline_periodically(fake_cg):
             assert len(runs) >= 2
             assert {r["trigger"] for r in runs} == {"schedule"}
         await app.state.repo.client.drop_database(settings.mongo_db)
+
+
+async def test_prices_are_exact_decimals_end_to_end(client, fake_cg, settings):
+    """0.1 + 0.2 + 0.3 is not 0.6 in binary floats; it must be exact here."""
+    from decimal import Decimal
+
+    from bson.decimal128 import Decimal128
+    from pymongo import MongoClient
+
+    for ex, p in [("gdax", 0.1), ("okex", 0.2), ("kraken", 0.3)]:
+        fake_cg.tickers[ex] = [ticker("ripple", ex, p)]
+    client.app.state.pipeline.rules.max_deviation_pct = 100  # keep all three sources
+    body = (await client.post("/pipeline/run")).json()
+    assert body["prices"]["XRP-USDT"] == "0.200000000000"
+
+    xrp = await latest(client, "XRP-USDT")
+    assert xrp["price"] == "0.200000000000"
+    assert [s["price"] for s in xrp["sources"]] == ["0.1", "0.2", "0.3"]
+
+    raw = MongoClient(settings.mongo_uri)[settings.mongo_db].prices.find_one({"pair": "XRP-USDT"})
+    assert isinstance(raw["price"], Decimal128)
+    assert raw["price"].to_decimal() == Decimal("0.2")
+    assert all(isinstance(s["price"], Decimal128) for s in raw["sources"])
+    run = MongoClient(settings.mongo_uri)[settings.mongo_db].pipeline_runs.find_one()
+    assert isinstance(run["prices"]["XRP-USDT"], Decimal128)

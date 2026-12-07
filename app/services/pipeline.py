@@ -48,6 +48,7 @@ class Pipeline:
             stale_after_seconds=settings.stale_after_seconds,
             max_deviation_pct=settings.max_deviation_pct,
             min_exchanges=settings.min_exchanges,
+            price_decimal_places=settings.price_decimal_places,
         )
 
     @property

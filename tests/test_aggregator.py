@@ -72,3 +72,24 @@ def test_parse_ts():
     assert parse_ts("2026-01-01T00:00:00Z") == datetime(2026, 1, 1, tzinfo=UTC)
     assert parse_ts("2026-01-01T00:00:00") is None  # naive timestamps are not trusted
     assert parse_ts(123) is None
+
+
+def test_decimal_average_is_exact_and_rounded_half_even():
+    from decimal import Decimal
+
+    r = agg({ex: [ticker("bitcoin", ex, p)] for ex, p in [("a", 0.1), ("b", 0.2), ("c", 0.3)]},
+            Rules("USDT", 3, 300, 100.0, 1))
+    assert r.price == Decimal("0.2") and isinstance(r.price, Decimal)
+    # 1/3 rounded to 12 places, not a float approximation
+    r = agg({ex: [ticker("bitcoin", ex, p)] for ex, p in [("a", 1), ("b", 1), ("c", 2)]},
+            Rules("USDT", 3, 300, 100.0, 1))
+    assert str(r.price) == "1.333333333333"
+    r = agg({"a": [ticker("bitcoin", "a", 1)]}, Rules("USDT", 3, 300, 5.0, 1, price_decimal_places=2))
+    assert str(r.price) == "1.00"
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), "100", True])
+def test_non_numeric_or_non_finite_prices_rejected(value):
+    t = ticker("bitcoin", "a", 100)
+    t["last"] = value
+    assert reject_reason(t, NOW, RULES) == "invalid price"

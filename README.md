@@ -67,17 +67,19 @@ Example price response:
 ```json
 {
   "pair": "BTC-USDT",
-  "price": 48207.29,
+  "price": "48207.286666666667",
   "timestamp": "2026-12-07T07:31:56.013Z",
   "age_seconds": 12.4,
   "is_stale": false,
   "sources": [
-    {"exchange": "gdax",   "price": 48210.1, "traded_at": "2026-12-07T07:31:40Z"},
-    {"exchange": "okex",   "price": 48201.3, "traded_at": "2026-12-07T07:31:52Z"},
-    {"exchange": "kraken", "price": 48210.5, "traded_at": "2026-12-07T07:31:49Z"}
+    {"exchange": "gdax",   "price": "48210.1", "traded_at": "2026-12-07T07:31:40Z"},
+    {"exchange": "okex",   "price": "48201.3", "traded_at": "2026-12-07T07:31:52Z"},
+    {"exchange": "kraken", "price": "48210.5", "traded_at": "2026-12-07T07:31:49Z"}
   ]
 }
 ```
+
+Prices are exact decimals and are returned as JSON **strings** so clients don't lose precision by parsing them as floats.
 
 Error responses:
 
@@ -95,7 +97,7 @@ Error responses:
 1. **Top coins:** `/coins/markets` sorted by market cap. Tether (USDT) is skipped because a USDT/USDT pair makes no sense, so the next coin takes its place. The list is cached for 10 minutes.
 2. **Top exchanges:** `/exchanges`, which CoinGecko ranks by trust score. The top 5 are kept as candidates and the list is cached for 1 hour.
 3. **Tickers:** `/exchanges/{id}/tickers?coin_ids=...` for each exchange in rank order. An exchange is only asked for coins that still have fewer than 3 usable prices. Lower-ranked exchanges are only called when needed, so a run usually costs 3–5 API calls. In live tests Coinbase (`gdax`) had no USDC/USDT or BNB/USDT pair, so a 4th exchange was needed.
-4. **Aggregation:** for each coin, the first 3 ranked exchanges with a usable `<coin>/USDT` ticker are used, and the price is their arithmetic mean.
+4. **Aggregation:** for each coin, the first 3 ranked exchanges with a usable `<coin>/USDT` ticker are used, and the price is their arithmetic mean. All arithmetic is done with Python `Decimal`: CoinGecko's JSON numbers are parsed straight into `Decimal`, never as floats. The mean is rounded half-to-even to `PRICE_DECIMAL_PLACES` (12) decimal places.
 5. **Storage:** one document per pair per run goes into `prices`, and a run report goes into `pipeline_runs`.
 
 ## Data quality handling
@@ -118,13 +120,13 @@ Error responses:
 
 ## Storage
 
-- **`prices`** is a MongoDB **time-series collection** (`timeField: ts`, `metaField: pair`) with an index on `{pair: 1, ts: -1}`. Each document holds only `ts`, `pair`, `price` and `sources[{exchange, price, traded_at}]`. Set `PRICE_RETENTION_DAYS` to expire old data automatically.
+- **`prices`** is a MongoDB **time-series collection** (`timeField: ts`, `metaField: pair`) with an index on `{pair: 1, ts: -1}`. Each document holds only `ts`, `pair`, `price` and `sources[{exchange, price, traded_at}]`. All prices are stored as **`Decimal128`**, an exact base-10 type with 34 significant digits, through a BSON type codec, so no binary floating-point rounding happens anywhere between CoinGecko and the API. Set `PRICE_RETENTION_DAYS` to expire old data automatically.
 - **`pipeline_runs`** holds run reports and expires them through a TTL index (`RUN_LOG_RETENTION_DAYS`, default 7).
 
 ## Configuration
 
 All settings come from environment variables or `.env`; see [.env.example](.env.example) and [app/config.py](app/config.py).
-The most useful ones are `MONGO_URI`, `MONGO_DB`, `COINGECKO_API_KEY`, `SCHEDULE_INTERVAL_SECONDS`, `SCHEDULER_ENABLED`, `STALE_AFTER_SECONDS`, `MAX_DEVIATION_PCT` and `MIN_EXCHANGES`.
+The most useful ones are `MONGO_URI`, `MONGO_DB`, `COINGECKO_API_KEY`, `SCHEDULE_INTERVAL_SECONDS`, `SCHEDULER_ENABLED`, `STALE_AFTER_SECONDS`, `MAX_DEVIATION_PCT`, `MIN_EXCHANGES` and `PRICE_DECIMAL_PLACES`.
 
 ## Tests
 
