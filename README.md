@@ -94,7 +94,7 @@ Error responses:
 
 1. **Top coins:** `/coins/markets` sorted by market cap. Tether (USDT) is skipped because a USDT/USDT pair makes no sense, so the next coin takes its place. The list is cached for 10 minutes.
 2. **Top exchanges:** `/exchanges`, which CoinGecko ranks by trust score. The top 5 are kept as candidates and the list is cached for 1 hour.
-3. **Tickers:** `/exchanges/{id}/tickers?coin_ids=...` for each exchange in rank order. An exchange is only asked for coins that still have fewer than 3 usable prices. Usually the top 3 exchanges cover every coin, so a run costs 3 API calls.
+3. **Tickers:** `/exchanges/{id}/tickers?coin_ids=...` for each exchange in rank order. An exchange is only asked for coins that still have fewer than 3 usable prices. Lower-ranked exchanges are only called when needed, so a run usually costs 3–5 API calls. In live tests Coinbase (`gdax`) had no USDC/USDT or BNB/USDT pair, so a 4th exchange was needed.
 4. **Aggregation:** for each coin, the first 3 ranked exchanges with a usable `<coin>/USDT` ticker are used, and the price is their arithmetic mean.
 5. **Storage:** one document per pair per run goes into `prices`, and a run report goes into `pipeline_runs`.
 
