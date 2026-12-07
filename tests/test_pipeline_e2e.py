@@ -70,6 +70,17 @@ async def test_retries_on_rate_limit(client, fake_cg):
     assert fake_cg.calls.count("/coins/markets") == 3
 
 
+async def test_long_retry_after_fails_fast_and_falls_back(client, fake_cg):
+    # CoinGecko says "come back in 60s": don't stall the run, use the next exchange
+    fake_cg.fail("/exchanges/okex/tickers", 429, headers={"Retry-After": "60"})
+    body = (await client.post("/pipeline/run")).json()
+    assert body["status"] == "success"
+    assert fake_cg.calls.count("/exchanges/okex/tickers") == 1
+    assert any("Retry-After 60s exceeds limit" in i for i in body["issues"])
+    btc = await latest(client, "BTC-USDT")
+    assert [s["exchange"] for s in btc["sources"]] == ["gdax", "kraken", "binance"]
+
+
 async def test_bad_tickers_are_skipped(client, fake_cg):
     cid = "bitcoin"
     fake_cg.tickers["gdax"] = [ticker(cid, "gdax", 50000, is_stale=True)]

@@ -29,6 +29,7 @@ def make_settings(**overrides) -> Settings:
         scheduler_enabled=False,
         retry_backoff_seconds=0,
         max_retries=2,
+        rate_limit_per_minute=0,  # limiter has its own tests; keep e2e fast
         coin_list_cache_seconds=0,
         exchange_list_cache_seconds=0,
     )

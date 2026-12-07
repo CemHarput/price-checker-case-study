@@ -31,7 +31,8 @@ cp .env.example .env
 ### CoinGecko API key (recommended)
 
 The keyless public API is heavily rate limited (HTTP 429 after a few calls per minute).
-The service handles this (see *Data quality*), but for steady 30-second runs, get a free
+Without a key the built-in rate limiter keeps the service at 5 requests/minute, so no 429s occur,
+but a run then happens about once a minute instead of every 30 s. For steady 30-second runs, get a free
 **Demo API key** at <https://www.coingecko.com/en/api> and set `COINGECKO_API_KEY` in `.env`.
 
 ## Running the service
@@ -101,7 +102,8 @@ Error responses:
 
 | Problem | Handling |
 |---|---|
-| HTTP 429 / 5xx / timeouts | Retried with exponential backoff (honours `Retry-After`, capped at 10 s, 2 retries). After that the exchange counts as failed for this run |
+| Rate limit (prevention) | A client-side **sliding-window rate limiter** sends every HTTP attempt, retries included, through a per-minute quota: 5/min without an API key, 30/min with a demo key, set via `RATE_LIMIT_PER_MINUTE` (0 = off). Calls over the quota wait for a free slot instead of drawing a 429. If a run outlasts the interval, APScheduler skips the overlapping tick, so the effective cadence slows down rather than failing |
+| HTTP 429 / 5xx / timeouts | Retried up to `MAX_RETRIES` (3) times with **exponential backoff and full jitter**: the wait is random in `[0, min(10 s, 1 s × 2^attempt)]`, so parallel clients and requests don't retry in sync. A `Retry-After` header is a minimum wait, plus up to 1 s of jitter. If `Retry-After` is longer than `MAX_RETRY_WAIT_SECONDS` (10 s), the client gives up right away instead of stalling the 30 s schedule. A failed exchange is then replaced by the next ranked one |
 | One of the top 3 exchanges failed or has no USDT pair for a coin | The next ranked exchange is used instead. The skipped exchange and its reason are recorded in the run's `issues` |
 | Stale prices | Tickers flagged `is_stale` by CoinGecko, or with `last_traded_at` older than `STALE_AFTER_SECONDS` (300 s), are rejected. The API also returns `age_seconds` and `is_stale` for stored prices |
 | Anomalous prices | Tickers flagged `is_anomaly` are rejected. With 3 sources, a price more than `MAX_DEVIATION_PCT` (5 %) away from the median is dropped as an outlier |
@@ -149,7 +151,8 @@ app/
   api/routes.py      HTTP endpoints
   api/schemas.py     response models
   db/repository.py   MongoDB collections, indexes, queries
-  services/coingecko.py   CoinGecko client with retries
+  services/coingecko.py   CoinGecko client with retries (backoff + jitter)
+  services/rate_limiter.py  sliding-window client-side rate limiter
   services/aggregator.py  pure data-quality and averaging rules
   services/pipeline.py    orchestration, caching, run reports
 tests/

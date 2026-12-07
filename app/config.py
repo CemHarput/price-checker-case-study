@@ -19,7 +19,12 @@ class Settings(BaseSettings):
     coingecko_base_url: str = "https://api.coingecko.com/api/v3"
     coingecko_api_key: str | None = None  # demo key -> x-cg-demo-api-key header
     request_timeout_seconds: float = 10.0
-    max_retries: int = 2
+    # Retries: exponential backoff with full jitter; Retry-After is honoured
+    # (plus jitter) unless it exceeds max_retry_wait_seconds, then we give up.
+    # Client-side request quota per minute. None = automatic: 5 without an API
+    # key (keyless public API), 30 with a demo key. 0 disables the limiter.
+    rate_limit_per_minute: int | None = None
+    max_retries: int = 3
     retry_backoff_seconds: float = 1.0
     max_retry_wait_seconds: float = 10.0
 
@@ -40,6 +45,12 @@ class Settings(BaseSettings):
     # Scheduler
     scheduler_enabled: bool = True
     schedule_interval_seconds: int = Field(default=30, ge=1)
+
+    @property
+    def effective_rate_limit(self) -> int:
+        if self.rate_limit_per_minute is not None:
+            return self.rate_limit_per_minute
+        return 30 if self.coingecko_api_key else 5
 
 
 @lru_cache
