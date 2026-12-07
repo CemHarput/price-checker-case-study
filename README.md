@@ -68,7 +68,7 @@ Example price response:
 {
   "pair": "BTC-USDT",
   "price": "48207.286666666667",
-  "timestamp": "2026-12-07T07:31:56.013Z",
+  "timestamp": "2026-12-07T07:31:56.013000Z",
   "age_seconds": 12.4,
   "is_stale": false,
   "sources": [
@@ -109,7 +109,7 @@ Error responses:
 | One of the top 3 exchanges failed or has no USDT pair for a coin | The next ranked exchange is used instead. The skipped exchange and its reason are recorded in the run's `issues` |
 | Stale prices | Tickers flagged `is_stale` by CoinGecko, or with `last_traded_at` older than `STALE_AFTER_SECONDS` (300 s), are rejected. The API also returns `age_seconds` and `is_stale` for stored prices |
 | Anomalous prices | Tickers flagged `is_anomaly` are rejected. With 3 sources, a price more than `MAX_DEVIATION_PCT` (5 %) away from the median is dropped as an outlier |
-| Bad values | Missing, zero, negative or non-numeric prices are rejected, as are missing or naive timestamps |
+| Bad values | Missing, zero, negative, non-numeric or non-finite (NaN, infinity) prices are rejected, as are missing or naive timestamps |
 | Symbol mismatch | Tickers are matched on CoinGecko's `coin_id`, not on the base symbol, because e.g. Kraken lists bitcoin as `XBT` |
 | Several USDT tickers on one exchange | The one with the highest USD volume is used |
 | Not enough sources | If fewer than `MIN_EXCHANGES` remain, nothing is stored for that pair. The run is `partial`, so no misleading price is written |
@@ -126,7 +126,7 @@ Error responses:
 ## Configuration
 
 All settings come from environment variables or `.env`; see [.env.example](.env.example) and [app/config.py](app/config.py).
-The most useful ones are `MONGO_URI`, `MONGO_DB`, `COINGECKO_API_KEY`, `SCHEDULE_INTERVAL_SECONDS`, `SCHEDULER_ENABLED`, `STALE_AFTER_SECONDS`, `MAX_DEVIATION_PCT`, `MIN_EXCHANGES` and `PRICE_DECIMAL_PLACES`.
+The most useful ones are `MONGO_URI`, `MONGO_DB`, `COINGECKO_API_KEY`, `SCHEDULE_INTERVAL_SECONDS`, `SCHEDULER_ENABLED`, `STALE_AFTER_SECONDS`, `MAX_DEVIATION_PCT`, `MIN_EXCHANGES`, `PRICE_DECIMAL_PLACES`, `RATE_LIMIT_PER_MINUTE`, `MAX_RETRIES`, `RETRY_BACKOFF_SECONDS` and `MAX_RETRY_WAIT_SECONDS`.
 
 ## Tests
 
@@ -136,8 +136,10 @@ pytest -v
 ```
 
 - **`tests/test_api_queries.py`**: end-to-end query tests. They cover successful queries, empty results, invalid and unsupported pairs, bad query parameters, and the time-window and limit options.
-- **`tests/test_pipeline_e2e.py`**: end-to-end pipeline tests through `POST /pipeline/run`. They cover CoinGecko errors, rate limits with retries, falling back to the next exchange, stale, anomalous and outlier tickers, partial and failed runs, `409` on concurrent runs, `503` when MongoDB is down, and the scheduler.
-- **`tests/test_aggregator.py`**: unit tests for the aggregation rules.
+- **`tests/test_pipeline_e2e.py`**: end-to-end pipeline tests through `POST /pipeline/run`. They cover CoinGecko errors, rate limits with retries, a long `Retry-After` that fails fast, falling back to the next exchange, calling lower-ranked exchanges only when needed, stale, anomalous and outlier tickers, partial and failed runs, exact `Decimal128` prices from CoinGecko to MongoDB to the API, `409` on concurrent runs, `503` when MongoDB is down, and the scheduler.
+- **`tests/test_aggregator.py`**: unit tests for the aggregation and data-quality rules, including exact decimal averages and half-to-even rounding.
+- **`tests/test_retry_delay.py`**: unit tests for exponential backoff with full jitter and `Retry-After` handling.
+- **`tests/test_rate_limiter.py`**: unit tests for the sliding-window rate limiter. They use a fake clock, so nothing actually sleeps.
 
 The e2e tests run the real application, with its lifespan, against a real MongoDB. Each test uses its own throwaway database. CoinGecko is replaced by an in-process fake (`tests/fake_coingecko.py`) plugged into the real httpx client through `httpx.MockTransport`, so tests are deterministic and never hit the rate limit.
 Set `TEST_MONGO_URI` to use a MongoDB instance other than `mongodb://localhost:27017`.
