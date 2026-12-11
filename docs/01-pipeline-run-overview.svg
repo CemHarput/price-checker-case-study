@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="690" viewBox="0 0 680 690" role="img">
-<title>Bir pipeline run'ının akışı</title>
-<desc>Üç tetik Pipeline.run'a gelir; lock doluysa 409 veya tick atlanır; değilse top coins, top exchanges, fetch tickers, aggregate, insert prices ve run raporu adımları sırayla çalışır.</desc>
+<title>Pipeline run flow</title>
+<desc>Three triggers reach Pipeline.run; if the lock is held the call gets 409 or the tick is skipped; otherwise top coins, top exchanges, fetch tickers, aggregate, insert prices and the run report run in order.</desc>
 <style>
 text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;dominant-baseline:central;text-anchor:middle}
 .th{font-size:14px;font-weight:500}.ts{font-size:12px}
@@ -14,28 +14,28 @@ rect{stroke-width:0.8}
 </style>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <rect x="0" y="0" width="680" height="690" fill="#FFFFFF" stroke="none"/>
-<g class="gray"><rect x="60" y="30" width="170" height="44" rx="8"/><text class="th" x="145" y="52">Scheduler (30 sn)</text></g>
+<g class="gray"><rect x="60" y="30" width="170" height="44" rx="8"/><text class="th" x="145" y="52">Scheduler (30 s)</text></g>
 <g class="gray"><rect x="255" y="30" width="170" height="44" rx="8"/><text class="th" x="340" y="52">POST /pipeline/run</text></g>
 <g class="gray"><rect x="450" y="30" width="170" height="44" rx="8"/><text class="th" x="535" y="52">run_once (CLI)</text></g>
 <line x1="145" y1="76" x2="255" y2="106" class="arr" marker-end="url(#arrow)"/>
 <line x1="340" y1="76" x2="340" y2="106" class="arr" marker-end="url(#arrow)"/>
 <line x1="535" y1="76" x2="425" y2="106" class="arr" marker-end="url(#arrow)"/>
-<g class="gray"><rect x="200" y="110" width="280" height="56" rx="8"/><text class="th" x="340" y="128">Pipeline.run()</text><text class="ts" x="340" y="148">asyncio.Lock al</text></g>
+<g class="gray"><rect x="200" y="110" width="280" height="56" rx="8"/><text class="th" x="340" y="128">Pipeline.run()</text><text class="ts" x="340" y="148">acquire asyncio.Lock</text></g>
 <line x1="480" y1="138" x2="506" y2="138" class="arr" marker-end="url(#arrow)"/>
-<g class="coral"><rect x="510" y="110" width="130" height="56" rx="8"/><text class="th" x="575" y="128">Lock dolu</text><text class="ts" x="575" y="148">409 / tick atla</text></g>
+<g class="coral"><rect x="510" y="110" width="130" height="56" rx="8"/><text class="th" x="575" y="128">Lock held</text><text class="ts" x="575" y="148">409 / skip tick</text></g>
 <line x1="340" y1="166" x2="340" y2="188" class="arr" marker-end="url(#arrow)"/>
-<g class="purple"><rect x="160" y="190" width="360" height="56" rx="8"/><text class="th" x="340" y="208">1. Top coins</text><text class="ts" x="340" y="228">6 iste, tether at, 5 coin · cache 10 dk</text></g>
+<g class="purple"><rect x="160" y="190" width="360" height="56" rx="8"/><text class="th" x="340" y="208">1. Top coins</text><text class="ts" x="340" y="228">fetch 6, drop USDT, keep 5 · cache 10 min</text></g>
 <line x1="340" y1="246" x2="340" y2="264" class="arr" marker-end="url(#arrow)"/>
-<g class="purple"><rect x="160" y="266" width="360" height="56" rx="8"/><text class="th" x="340" y="284">2. Top exchanges</text><text class="ts" x="340" y="304">CoinGecko sırası, 5 aday · cache 1 saat</text></g>
+<g class="purple"><rect x="160" y="266" width="360" height="56" rx="8"/><text class="th" x="340" y="284">2. Top exchanges</text><text class="ts" x="340" y="304">CoinGecko ranking, 5 candidates · cache 1 h</text></g>
 <line x1="340" y1="322" x2="340" y2="340" class="arr" marker-end="url(#arrow)"/>
-<g class="purple"><rect x="160" y="342" width="360" height="56" rx="8"/><text class="th" x="340" y="360">3. Fetch tickers</text><text class="ts" x="340" y="380">borsa borsa, sadece eksik coin'ler</text></g>
+<g class="purple"><rect x="160" y="342" width="360" height="56" rx="8"/><text class="th" x="340" y="360">3. Fetch tickers</text><text class="ts" x="340" y="380">per exchange, only coins still missing</text></g>
 <line x1="340" y1="398" x2="340" y2="416" class="arr" marker-end="url(#arrow)"/>
-<g class="gray"><rect x="160" y="418" width="360" height="56" rx="8"/><text class="th" x="340" y="436">4. Aggregate (her coin için)</text><text class="ts" x="340" y="456">filtre → ilk 3 borsa → medyan → ortalama</text></g>
+<g class="gray"><rect x="160" y="418" width="360" height="56" rx="8"/><text class="th" x="340" y="436">4. Aggregate (per coin)</text><text class="ts" x="340" y="456">filter → first 3 exchanges → median → mean</text></g>
 <line x1="340" y1="474" x2="340" y2="492" class="arr" marker-end="url(#arrow)"/>
-<g class="teal"><rect x="160" y="494" width="360" height="56" rx="8"/><text class="th" x="340" y="512">5. insert_prices</text><text class="ts" x="340" y="532">prices (time-series), coin başına 1 doküman</text></g>
+<g class="teal"><rect x="160" y="494" width="360" height="56" rx="8"/><text class="th" x="340" y="512">5. insert_prices</text><text class="ts" x="340" y="532">prices (time-series), 1 document per coin</text></g>
 <line x1="340" y1="550" x2="340" y2="568" class="arr" marker-end="url(#arrow)"/>
-<g class="teal"><rect x="160" y="570" width="360" height="56" rx="8"/><text class="th" x="340" y="588">6. Status + run raporu</text><text class="ts" x="340" y="608">success / partial / failed → pipeline_runs</text></g>
-<g class="purple"><rect x="130" y="652" width="14" height="14" rx="3"/></g><text class="legend" x="150" y="659">CoinGecko çağrısı</text>
-<g class="teal"><rect x="300" y="652" width="14" height="14" rx="3"/></g><text class="legend" x="320" y="659">MongoDB yazma</text>
-<g class="coral"><rect x="450" y="652" width="14" height="14" rx="3"/></g><text class="legend" x="470" y="659">Reddedilen tetik</text>
+<g class="teal"><rect x="160" y="570" width="360" height="56" rx="8"/><text class="th" x="340" y="588">6. Status + run report</text><text class="ts" x="340" y="608">success / partial / failed → pipeline_runs</text></g>
+<g class="purple"><rect x="130" y="652" width="14" height="14" rx="3"/></g><text class="legend" x="150" y="659">CoinGecko call</text>
+<g class="teal"><rect x="300" y="652" width="14" height="14" rx="3"/></g><text class="legend" x="320" y="659">MongoDB write</text>
+<g class="coral"><rect x="450" y="652" width="14" height="14" rx="3"/></g><text class="legend" x="470" y="659">Rejected trigger</text>
 </svg>
