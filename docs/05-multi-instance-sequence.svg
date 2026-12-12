@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="570" viewBox="0 0 680 570" role="img">
+<title>Multi-instance: what happens after POST /pipeline/run</title>
+<desc>Sequence: client calls the API, the API publishes a job with a job_id to RabbitMQ and returns 202; a worker receives the job, claims the job_id in MongoDB, takes quota from Redis, fetches from CoinGecko, writes prices, then acks; the client polls the run status.</desc>
+<style>
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;dominant-baseline:central}
+.hd{font-size:12px;font-weight:500;text-anchor:middle}
+.gray rect{fill:#F1EFE8;stroke:#5F5E5A}.gray text{fill:#444441}
+.purple rect{fill:#EEEDFE;stroke:#534AB7}.purple text{fill:#3C3489}
+.teal rect{fill:#E1F5EE;stroke:#0F6E56}.teal text{fill:#085041}
+rect{stroke-width:0.8}
+.life{stroke:#B4B2A9;stroke-width:1;stroke-dasharray:3 4}
+.arr{stroke:#5F5E5A;stroke-width:1.5;fill:none}
+.ret{stroke:#888780;stroke-width:1.2;fill:none;stroke-dasharray:5 4}
+.note{font-size:12px;fill:#444441;text-anchor:start}
+.nb{font-weight:500;fill:#993C1D}
+.foot{font-size:12px;fill:#5F5E5A;text-anchor:start}
+.band{fill:#FAEEDA;stroke:none;opacity:0.55}
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="680" height="570" fill="#FFFFFF" stroke="none"/>
+<rect class="band" x="14" y="190" width="656" height="252" rx="6"/>
+<g class="gray"><rect x="20" y="30" width="60" height="36" rx="6"/><text class="hd" x="50" y="48">Client</text></g>
+<g class="gray"><rect x="86" y="30" width="60" height="36" rx="6"/><text class="hd" x="116" y="48">API</text></g>
+<g class="teal"><rect x="152" y="30" width="60" height="36" rx="6"/><text class="hd" x="182" y="48">RabbitMQ</text></g>
+<g class="gray"><rect x="218" y="30" width="60" height="36" rx="6"/><text class="hd" x="248" y="48">Worker</text></g>
+<g class="teal"><rect x="284" y="30" width="60" height="36" rx="6"/><text class="hd" x="314" y="48">MongoDB</text></g>
+<g class="teal"><rect x="350" y="30" width="60" height="36" rx="6"/><text class="hd" x="380" y="48">Redis</text></g>
+<g class="purple"><rect x="414" y="30" width="64" height="36" rx="6"/><text class="hd" x="446" y="48">CoinGecko</text></g>
+<line class="life" x1="50" y1="66" x2="50" y2="516"/>
+<line class="life" x1="116" y1="66" x2="116" y2="516"/>
+<line class="life" x1="182" y1="66" x2="182" y2="516"/>
+<line class="life" x1="248" y1="66" x2="248" y2="516"/>
+<line class="life" x1="314" y1="66" x2="314" y2="516"/>
+<line class="life" x1="380" y1="66" x2="380" y2="516"/>
+<line class="life" x1="446" y1="66" x2="446" y2="516"/>
+<line class="arr" x1="50" y1="100" x2="114" y2="100" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="100"><tspan class="nb">1</tspan>  POST /pipeline/run</text>
+<line class="arr" x1="116" y1="136" x2="180" y2="136" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="136"><tspan class="nb">2</tspan>  publish {job_id}</text>
+<line class="ret" x1="116" y1="172" x2="52" y2="172" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="172"><tspan class="nb">3</tspan>  202 Accepted + job_id</text>
+<line class="arr" x1="182" y1="214" x2="246" y2="214" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="214"><tspan class="nb">4</tspan>  deliver job (at-least-once)</text>
+<line class="arr" x1="248" y1="250" x2="312" y2="250" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="250"><tspan class="nb">5</tspan>  claim job_id (unique index)</text>
+<line class="ret" x1="314" y1="286" x2="250" y2="286" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="280"><tspan class="nb">6</tspan>  claim exists → check row</text>
+<text class="note" x="503" y="295">DONE: skip · expired: retake</text>
+<line class="arr" x1="248" y1="322" x2="378" y2="322" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="322"><tspan class="nb">7</tspan>  take quota (shared)</text>
+<line class="arr" x1="248" y1="358" x2="444" y2="358" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="358"><tspan class="nb">8</tspan>  fetch tickers (repeat 7-8)</text>
+<line class="arr" x1="248" y1="394" x2="312" y2="394" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="394"><tspan class="nb">9</tspan>  insert prices + run DONE</text>
+<line class="arr" x1="248" y1="430" x2="184" y2="430" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="430"><tspan class="nb">10</tspan>  ack (only after the write)</text>
+<line class="arr" x1="50" y1="466" x2="114" y2="466" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="466"><tspan class="nb">11</tspan>  GET /pipeline/runs/{id}</text>
+<line class="arr" x1="116" y1="502" x2="312" y2="502" marker-end="url(#arrow)"/>
+<text class="note" x="490" y="502"><tspan class="nb">12</tspan>  read run status</text>
+<text class="foot" x="20" y="536">Shaded steps (4-10) run inside one worker. The scheduler worker publishes step 2 every 30 s.</text>
+<text class="foot" x="20" y="554">No in-process lock needed: the unique job_id in pipeline_runs dedupes duplicate jobs.</text>
+</svg>

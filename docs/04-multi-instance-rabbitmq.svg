@@ -18,19 +18,14 @@ rect{stroke-width:0.8}
 <g class="gray"><rect x="370" y="30" width="270" height="56" rx="8"/><text class="th" x="505" y="48">API instances × N</text><text class="ts" x="505" y="68">POST /run → publishes job</text></g>
 <line x1="195" y1="86" x2="195" y2="124" class="arr" marker-end="url(#arrow)"/>
 <line x1="505" y1="86" x2="505" y2="124" class="arr" marker-end="url(#arrow)"/>
-<text class="num" x="208" y="105" style="text-anchor:start">1</text>
 <g class="teal"><rect x="60" y="126" width="580" height="56" rx="8"/><text class="th" x="350" y="144">RabbitMQ: collect-prices queue (durable)</text><text class="ts" x="350" y="164">message: {job_id: "2026-12-11T10:00:30Z"}</text></g>
 <line x1="200" y1="182" x2="200" y2="220" class="arr" marker-end="url(#arrow)"/>
-<text class="num" x="213" y="201" style="text-anchor:start">2</text>
 <rect x="68" y="214" width="280" height="56" rx="8" fill="#F1EFE8" stroke="#888780" stroke-width="0.6"/>
 <g class="gray"><rect x="60" y="222" width="280" height="56" rx="8"/><text class="th" x="200" y="240">Worker × N</text><text class="ts" x="200" y="260">claim → limiter → fetch → write → ack</text></g>
 <line x1="340" y1="250" x2="468" y2="250" class="arr" marker-end="url(#arrow)"/>
-<text class="num" x="404" y="238">4</text>
 <g class="purple"><rect x="470" y="222" width="170" height="56" rx="8"/><text class="th" x="555" y="240">CoinGecko API</text><text class="ts" x="555" y="260">external service</text></g>
 <line x1="130" y1="278" x2="130" y2="316" class="arr" marker-end="url(#arrow)"/>
-<text class="num" x="143" y="297" style="text-anchor:start">3b</text>
 <line x1="300" y1="278" x2="300" y2="316" class="arr" marker-end="url(#arrow)"/>
-<text class="num" x="313" y="297" style="text-anchor:start">3a · 5</text>
 <g class="teal"><rect x="40" y="318" width="220" height="56" rx="8"/><text class="th" x="150" y="336">Redis: shared limiter</text><text class="ts" x="150" y="356">one quota for all workers</text></g>
 <g class="teal"><rect x="280" y="318" width="360" height="76" rx="8"/><text class="th" x="460" y="338">MongoDB</text><text class="ts" x="460" y="358">pipeline_runs: unique(job_id) = claim</text><text class="ts" x="460" y="376">prices: written with job_id</text></g>
 <path d="M640 58 L658 58 L658 356 L642 356" class="dash" marker-end="url(#arrow)"/>
