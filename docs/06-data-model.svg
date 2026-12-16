@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="600" viewBox="0 0 720 600" role="img">
+<title>MongoDB data model</title>
+<desc>Two collections: prices (time-series, one document per pair per run, with an embedded sources array) and pipeline_runs (normal collection, one document per run). No foreign key links them; the link is implicit through time and the copied prices map. Coin and exchange lists are cached in memory, not in MongoDB.</desc>
+<style>
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;dominant-baseline:central}
+.h{font-size:15px;font-weight:600;text-anchor:middle}
+.sub{font-size:12px;text-anchor:middle}
+.f{font-size:12.5px;text-anchor:start;font-family:Consolas,"SFMono-Regular",Menlo,monospace}
+.n{font-size:12px;text-anchor:start}
+.c{font-size:12px;text-anchor:middle}
+.purple .box{fill:#EEEDFE;stroke:#534AB7}.purple .h{fill:#3C3489}.purple .sub{fill:#534AB7}
+.teal .box{fill:#E1F5EE;stroke:#0F6E56}.teal .h{fill:#085041}.teal .sub{fill:#0F6E56}
+.gray .box{fill:#F1EFE8;stroke:#5F5E5A}
+.coral .box{fill:#FAECE7;stroke:#993C1D}
+.box{stroke-width:0.9}
+.inner{fill:#FFFFFF;stroke:#534AB7;stroke-width:0.8;stroke-dasharray:4 3}
+.key{fill:#3C3489;font-weight:600}
+.k2{fill:#085041;font-weight:600}
+.t{fill:#5F5E5A}
+.dash{stroke:#888780;stroke-width:1.3;fill:none;stroke-dasharray:5 4}
+.arr{stroke:#5F5E5A;stroke-width:1.4;fill:none}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="720" height="600" fill="#FFFFFF"/>
+
+<text x="360" y="22" class="h" style="fill:#2C2C2A">MongoDB data model: 2 collections</text>
+
+<!-- prices -->
+<g class="purple">
+  <rect class="box" x="20" y="45" width="320" height="300" rx="12"/>
+  <text x="180" y="68" class="h">prices</text>
+  <text x="180" y="87" class="sub">time-series · 1 doc per pair per run</text>
+  <text x="38" y="117" class="f"><tspan class="key">ts</tspan><tspan class="t">        datetime  timeField</tspan></text>
+  <text x="38" y="139" class="f"><tspan class="key">pair</tspan><tspan class="t">      "BTC-USDT" metaField</tspan></text>
+  <text x="38" y="161" class="f"><tspan>price</tspan><tspan class="t">     Decimal128 (mean)</tspan></text>
+  <text x="38" y="183" class="f"><tspan>sources</tspan><tspan class="t">   array, 1..3 items</tspan></text>
+  <rect class="inner" x="50" y="196" width="270" height="72" rx="8"/>
+  <text x="64" y="213" class="f"><tspan>exchange</tspan><tspan class="t">   "binance"</tspan></text>
+  <text x="64" y="234" class="f"><tspan>price</tspan><tspan class="t">      Decimal128</tspan></text>
+  <text x="64" y="255" class="f"><tspan>traded_at</tspan><tspan class="t">  datetime</tspan></text>
+  <text x="38" y="290" class="n" style="fill:#3C3489">Index: {pair: 1, ts: -1}</text>
+  <text x="38" y="309" class="n" style="fill:#3C3489">TTL: expireAfterSeconds (collection option)</text>
+  <text x="38" y="328" class="n" style="fill:#993C1D">No unique index possible</text>
+</g>
+
+<!-- pipeline_runs -->
+<g class="teal">
+  <rect class="box" x="380" y="45" width="320" height="300" rx="12"/>
+  <text x="540" y="68" class="h">pipeline_runs</text>
+  <text x="540" y="87" class="sub">normal collection · 1 doc per run</text>
+  <text x="398" y="117" class="f"><tspan class="k2">started_at</tspan><tspan class="t">  datetime</tspan></text>
+  <text x="398" y="139" class="f"><tspan>finished_at</tspan><tspan class="t"> datetime</tspan></text>
+  <text x="398" y="161" class="f"><tspan>trigger</tspan><tspan class="t">     scheduler | manual</tspan></text>
+  <text x="398" y="183" class="f"><tspan>status</tspan><tspan class="t">      success|partial|failed</tspan></text>
+  <text x="398" y="205" class="f"><tspan>stored</tspan><tspan class="t">      int (pairs written)</tspan></text>
+  <text x="398" y="227" class="f"><tspan>prices</tspan><tspan class="t">      {pair: price} copy</tspan></text>
+  <text x="398" y="249" class="f"><tspan>issues</tspan><tspan class="t">      [string]</tspan></text>
+  <text x="398" y="290" class="n" style="fill:#085041">Index: started_at, TTL (run log retention)</text>
+  <text x="398" y="309" class="n" style="fill:#085041">Read by GET /pipeline/runs</text>
+  <text x="398" y="328" class="n" style="fill:#993C1D">No run id; prices don't point here</text>
+</g>
+
+<!-- relation -->
+<g class="gray">
+  <rect class="box" x="120" y="372" width="480" height="92" rx="10"/>
+  <text x="360" y="392" class="c" style="fill:#444441;font-weight:600">Relation: implicit only (no foreign key)</text>
+  <text x="360" y="414" class="c" style="fill:#5F5E5A">One run writes up to 5 price docs, all with the same ts</text>
+  <text x="360" y="433" class="c" style="fill:#5F5E5A">started_at ≤ prices.ts ≤ finished_at  (ts = after tickers are fetched)</text>
+  <text x="360" y="452" class="c" style="fill:#5F5E5A">run.prices[pair] == prices.price for that ts (duplicated on purpose)</text>
+</g>
+<path class="dash" d="M180 345 V372"/>
+<path class="dash" d="M540 345 V372"/>
+
+<!-- buckets -->
+<g class="purple">
+  <rect class="box" x="20" y="484" width="400" height="100" rx="10"/>
+  <text x="220" y="503" class="c" style="fill:#3C3489;font-weight:600">On disk: system.buckets.prices</text>
+  <text x="36" y="527" class="f"><tspan class="key">pair=BTC-USDT</tspan><tspan class="t"> 10:00–11:00  ts:[..] price:[..]</tspan></text>
+  <text x="36" y="549" class="f"><tspan class="key">pair=ETH-USDT</tspan><tspan class="t"> 10:00–11:00  ts:[..] price:[..]</tspan></text>
+  <text x="36" y="571" class="n" style="fill:#534AB7">same pair + close in time → one compressed bucket</text>
+</g>
+
+<!-- not in mongo -->
+<g class="coral">
+  <rect class="box" x="440" y="484" width="260" height="100" rx="10"/>
+  <text x="570" y="503" class="c" style="fill:#712B13;font-weight:600">Not in MongoDB</text>
+  <text x="456" y="527" class="n" style="fill:#993C1D">Top coins list: memory cache, 10 min</text>
+  <text x="456" y="549" class="n" style="fill:#993C1D">Exchange list: memory cache, 1 h</text>
+  <text x="456" y="571" class="n" style="fill:#993C1D">Lost on restart; per process</text>
+</g>
+</svg>
